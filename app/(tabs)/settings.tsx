@@ -12,9 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePatches } from '@/context/PatchContext';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import * as storage from '@/utils/storage';
+import { useRouter } from 'expo-router';
+import { useCommunity } from '@/community/CommunityContext';
 
 export default function SettingsScreen() {
   const { patches, refresh } = usePatches();
+  const router = useRouter();
+  const { me, sharedPatchIds } = useCommunity();
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('20:00');
 
@@ -67,6 +71,22 @@ export default function SettingsScreen() {
         <StatCell label="Days Logged" value={stats.totalLogs} />
         <StatCell label="Photos Taken" value={stats.withPhotos} />
       </View>
+
+      {/* Community */}
+      <SectionHeader title="Community" />
+      <SettingsCard>
+        <SettingsRow
+          icon="person-circle-outline"
+          label={me ? `@${me.handle}` : 'Join the community'}
+          right={
+            <>
+              {me && <Text style={styles.settingValue}>{sharedPatchIds.length} shared</Text>}
+              <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+            </>
+          }
+          onPress={() => router.push('/community/join')}
+        />
+      </SettingsCard>
 
       {/* Reminders */}
       <SectionHeader title="Reminders" />
@@ -295,7 +315,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontWeight: Typography.medium,
   },
-  rowRight: { alignItems: 'flex-end' },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   settingValue: {
     fontSize: Typography.base,
     color: Colors.primaryLight,

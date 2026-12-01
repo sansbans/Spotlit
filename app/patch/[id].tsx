@@ -18,6 +18,10 @@ import { StreakBadge } from '@/components/StreakBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { formatDate } from '@/utils/dates';
+import { useCommunity } from '@/community/CommunityContext';
+import { Avatar } from '@/community/components';
+import { fingerprintCompleteness } from '@/community/FingerprintEditor';
+import { PATCH_TRENDS } from '@/types';
 
 const { width: W } = Dimensions.get('window');
 
@@ -27,6 +31,7 @@ export default function PatchDetailScreen() {
   const { getPatchById, deletePatch, updatePatch } = usePatches();
   const patch = getPatchById(id);
   const [showAllLogs, setShowAllLogs] = useState(false);
+  const { me, matchesFor } = useCommunity();
 
   if (!patch) {
     return (
@@ -190,6 +195,9 @@ export default function PatchDetailScreen() {
         </Pressable>
       </View>
 
+      {/* Community: people with this same patch */}
+      <CommunityCard patchId={patch.id} me={!!me} matches={me ? matchesFor(patch.id) : []} completeness={fingerprintCompleteness(patch)} trend={patch.trend} />
+
       {/* Log history */}
       <View style={styles.logsSection}>
         <View style={styles.logsSectionHeader}>
@@ -229,6 +237,86 @@ export default function PatchDetailScreen() {
         )}
       </View>
     </ScrollView>
+  );
+}
+
+function CommunityCard({
+  patchId,
+  me,
+  matches,
+  completeness,
+  trend,
+}: {
+  patchId: string;
+  me: boolean;
+  matches: ReturnType<ReturnType<typeof useCommunity>['matchesFor']>;
+  completeness: number;
+  trend?: string;
+}) {
+  const router = useRouter();
+  const close = matches.filter((m) => m.score >= 50);
+  const trendLabel = PATCH_TRENDS.find((t) => t.value === trend);
+
+  return (
+    <View style={styles.communityCard}>
+      <View style={styles.communityHead}>
+        <Ionicons name="people" size={18} color={Colors.primary} />
+        <Text style={styles.communityTitle}>People with this patch</Text>
+      </View>
+
+      {!me ? (
+        <Text style={styles.communityText}>
+          Join the community to find people whose patch is in the same spot and changing the same way.
+        </Text>
+      ) : matches.length === 0 ? (
+        <Text style={styles.communityText}>No close matches yet — add more detail below for better results.</Text>
+      ) : (
+        <View style={styles.communityMatches}>
+          <View style={styles.avatarStack}>
+            {matches.slice(0, 4).map((m, i) => (
+              <View key={m.member.id} style={{ marginLeft: i === 0 ? 0 : -10 }}>
+                <Avatar member={m.member} size={32} />
+              </View>
+            ))}
+          </View>
+          <Text style={styles.communityText}>
+            <Text style={{ fontWeight: '700' }}>{close.length || matches.length}</Text>
+            {close.length ? ' very similar' : ' similar'} · best match {matches[0].score}%
+          </Text>
+        </View>
+      )}
+
+      <Pressable style={styles.fpRow} onPress={() => router.push(`/patch/fingerprint/${patchId}`)}>
+        <Ionicons name="finger-print-outline" size={16} color={Colors.primaryLight} />
+        <Text style={styles.fpText}>
+          {trendLabel ? `Currently: ${trendLabel.label.toLowerCase()}` : 'Is it spreading, stable or repigmenting?'}
+        </Text>
+        <Text style={styles.fpLink}>{completeness < 1 ? `${Math.round(completeness * 100)}% · Add details` : 'Update'}</Text>
+      </Pressable>
+
+      <View style={styles.communityBtns}>
+        <Pressable
+          style={styles.communityBtnPrimary}
+          onPress={() =>
+            me
+              ? router.push({ pathname: '/community', params: { tab: 'twins', patchId } })
+              : router.push('/community/join')
+          }
+        >
+          <Ionicons name="git-compare-outline" size={16} color="#FFF" />
+          <Text style={styles.communityBtnPrimaryText}>{me ? 'Find patch twins' : 'Join community'}</Text>
+        </Pressable>
+        {me && (
+          <Pressable
+            style={styles.communityBtn}
+            onPress={() => router.push({ pathname: '/community/new-post', params: { patchId } })}
+          >
+            <Ionicons name="create-outline" size={16} color={Colors.primary} />
+            <Text style={styles.communityBtnText}>Share update</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -433,6 +521,56 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     lineHeight: 20,
   },
+
+  communityCard: {
+    marginHorizontal: Spacing.base,
+    marginTop: Spacing.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.base,
+    gap: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.sm,
+  },
+  communityHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  communityTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary },
+  communityText: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, flexShrink: 1 },
+  communityMatches: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  avatarStack: { flexDirection: 'row' },
+  fpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.surfaceWarm,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+  },
+  fpText: { flex: 1, fontSize: Typography.sm, color: Colors.textPrimary },
+  fpLink: { fontSize: Typography.xs, color: Colors.primaryLight, fontWeight: Typography.bold },
+  communityBtns: { flexDirection: 'row', gap: Spacing.sm },
+  communityBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.full,
+    paddingVertical: Spacing.md,
+  },
+  communityBtnPrimaryText: { color: '#FFF', fontWeight: Typography.bold, fontSize: Typography.sm },
+  communityBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.accentLight,
+    borderRadius: BorderRadius.full,
+    paddingVertical: Spacing.md,
+  },
+  communityBtnText: { color: Colors.primary, fontWeight: Typography.bold, fontSize: Typography.sm },
 
   actions: {
     padding: Spacing.base,

@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { usePatches } from '@/context/PatchContext';
 import { PhotoCapture } from '@/components/PhotoCapture';
+import { Fingerprint, FingerprintEditor } from '@/community/FingerprintEditor';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { BODY_LOCATIONS, COMMON_STRESSORS, COMMON_MEDICATIONS } from '@/types';
 import { todayString } from '@/utils/dates';
@@ -43,6 +44,7 @@ export default function AddPatchScreen() {
   const [medication, setMedication] = useState('');
   const [notes, setNotes] = useState('');
   const [targetDays, setTargetDays] = useState(60);
+  const [fingerprint, setFingerprint] = useState<Fingerprint>({});
 
   const canNext = () => {
     if (step === 1) return true; // photo optional
@@ -85,6 +87,7 @@ export default function AddPatchScreen() {
         targetDays,
         notes: notes.trim(),
         isActive: true,
+        ...fingerprint,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(`/patch/${id}`);
@@ -141,6 +144,7 @@ export default function AddPatchScreen() {
             cause={cause} setCause={setCause}
             notes={notes} setNotes={setNotes}
             targetDays={targetDays} setTargetDays={setTargetDays}
+            fingerprint={fingerprint} setFingerprint={setFingerprint}
           />
         )}
         {step === 3 && (
@@ -208,6 +212,7 @@ function Step2({
   name, setName, bodyLocation, setBodyLocation,
   stressor, setStressor, cause, setCause,
   notes, setNotes, targetDays, setTargetDays,
+  fingerprint, setFingerprint,
 }: {
   name: string; setName: (v: string) => void;
   bodyLocation: string; setBodyLocation: (v: string) => void;
@@ -215,6 +220,7 @@ function Step2({
   cause: string; setCause: (v: string) => void;
   notes: string; setNotes: (v: string) => void;
   targetDays: number; setTargetDays: (v: number) => void;
+  fingerprint: Fingerprint; setFingerprint: (v: Fingerprint) => void;
 }) {
   return (
     <View style={styles.stepContent}>
@@ -247,6 +253,15 @@ function Step2({
             ))}
           </View>
         </ScrollView>
+      </FormField>
+
+      <FormField
+        label="Patch fingerprint"
+        hint="Optional — used to match you with people who have the same patch in the community."
+      >
+        <View style={styles.fingerprintBox}>
+          <FingerprintEditor value={fingerprint} onChange={setFingerprint} />
+        </View>
       </FormField>
 
       <FormField label="Primary Stressor">
@@ -468,6 +483,13 @@ const styles = StyleSheet.create({
     fontWeight: Typography.medium,
   },
   chipTextSelected: { color: Colors.textInverse },
+
+  fingerprintBox: {
+    backgroundColor: Colors.surfaceWarm,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.base,
+    marginTop: Spacing.xs,
+  },
 
   goalRow: { flexDirection: 'row', gap: Spacing.sm },
   goalChip: {

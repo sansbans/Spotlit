@@ -16,11 +16,16 @@ import { PatchCard } from '@/components/PatchCard';
 import { EmptyState } from '@/components/EmptyState';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { todayString, formatDate } from '@/utils/dates';
+import { useCommunity } from '@/community/CommunityContext';
+import { Avatar } from '@/community/components';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { patches, loading, refresh } = usePatches();
   const today = todayString();
+  const { me, feed, matchesFor } = useCommunity();
+  const twins = me ? matchesFor().filter((m) => m.score >= 50) : [];
+  const fresh = feed.filter((p) => !p.isMine && Date.now() - new Date(p.createdAt).getTime() < 24 * 3600_000);
 
   const activePatches = patches.filter((p) => p.isActive);
   const needsLogToday = activePatches.filter((p) => !p.stats.loggedToday);
@@ -129,6 +134,36 @@ export default function HomeScreen() {
           ))
         )}
       </View>
+
+      {/* Community */}
+      <Pressable
+        style={styles.communityCard}
+        onPress={() => router.push(me ? { pathname: '/community', params: { tab: twins.length ? 'twins' : 'feed' } } : '/community/join')}
+      >
+        <View style={styles.communityAvatars}>
+          {(twins.length ? twins.map((t) => t.member) : fresh.map((p) => p.author))
+            .filter((m, i, a) => a.findIndex((x) => x.id === m.id) === i)
+            .slice(0, 3)
+            .map((m, i) => (
+              <View key={m.id} style={{ marginLeft: i === 0 ? 0 : -10 }}>
+                <Avatar member={m} size={34} />
+              </View>
+            ))}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.communityTitle}>
+            {!me
+              ? "You're not alone in this"
+              : twins.length
+              ? `${twins.length} people have a patch like yours`
+              : `${fresh.length} new updates today`}
+          </Text>
+          <Text style={styles.communitySub}>
+            {!me ? 'Meet people with the same patch, in the same spot.' : 'See how they are doing and say hi.'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
+      </Pressable>
 
       {/* Quick tips */}
       {activePatches.length > 0 && (
@@ -288,6 +323,23 @@ const styles = StyleSheet.create({
     color: Colors.primaryLight,
     fontWeight: Typography.semibold,
   },
+
+  communityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginHorizontal: Spacing.base,
+    marginBottom: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.base,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.sm,
+  },
+  communityAvatars: { flexDirection: 'row' },
+  communityTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
+  communitySub: { fontSize: Typography.sm, color: Colors.textMuted, marginTop: 2 },
 
   tipCard: {
     flexDirection: 'row',
